@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoxPopuli MAX V10 - Demo Ready</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        /* --- DESIGN SYSTEM V10 --- */
+        :root {
+            --primary: #4f46e5; --secondary: #10b981; --accent: #f43f5e;
+            --bg-gradient: linear-gradient(135deg, #e0e7ff 0%, #f3f4f6 100%);
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --sidebar-width: 260px; --radius: 16px; --text-main: #1f2937;
+        }
+        body.dark-mode {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --glass-bg: rgba(30, 41, 59, 0.95);
+            --text-main: #f1f5f9;
+        }
+        * { box-sizing: border-box; transition: all 0.3s ease; }
+        body { font-family: 'Inter', sans-serif; margin: 0; background: var(--bg-gradient); color: var(--text-main); height: 100vh; overflow: hidden; }
+
+        #app-container { display: flex; height: 100%; }
+        
+        /* SIDEBAR */
+        #sidebar {
+            width: var(--sidebar-width); background: var(--glass-bg);
+            border-right: 1px solid rgba(128,128,128,0.1); display: flex; flex-direction: column; padding: 25px; z-index: 50;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.05);
+        }
+        .brand { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin-bottom: 40px; display: flex; align-items: center; gap: 10px; }
+        .nav-item {
+            padding: 12px 16px; margin-bottom: 5px; border-radius: 10px; cursor: pointer; color: var(--text-main); font-weight: 600; display: flex; align-items: center; gap: 12px; opacity: 0.7;
+        }
+        .nav-item:hover, .nav-item.active { background: var(--primary); color: white; opacity: 1; transform: translateX(5px); }
+        .nav-header { font-size: 0.7rem; text-transform: uppercase; color: #9ca3af; margin: 20px 0 10px; font-weight: 800; letter-spacing: 1px; }
+
+        /* MAIN CONTENT */
+        #main-content { flex-grow: 1; padding: 40px; overflow-y: auto; }
+        .glass-card { background: var(--glass-bg); border-radius: var(--radius); padding: 30px; margin-bottom: 25px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); border: 1px solid rgba(255,255,255,0.5); }
+        
+        /* UTILS & MODALS */
+        .view { display: none; animation: slideUp 0.4s ease; } .view.active { display: block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; display: none; justify-content: center; align-items: center; backdrop-filter: blur(8px); }
+        .modal-content { background: var(--glass-bg); padding: 40px; border-radius: 20px; max-width: 500px; width: 90%; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
+        
+        .btn { padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: var(--primary); color: white; }
+        
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #ccc; background: rgba(255,255,255,0.8); }
+        body.dark-mode input { background: #334155; border-color: #475569; color: white; }
+
+        /* LANG SWITCHER */
+        .lang-switch { display: flex; gap: 5px; margin-top: 10px; }
+        .lang-opt { padding: 5px 10px; border: 1px solid var(--primary); border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+        .lang-opt.active { background: var(--primary); color: white; }
+    </style>
+</head>
+<body onload="App.init()">
+
+    <div id="login-overlay" style="position: fixed; top:0; left:0; width:100%; height:100%; background: var(--bg-gradient); z-index: 2000; display: flex; align-items: center; justify-content: center;">
+        <div class="glass-card" style="width: 400px; text-align: center; border-top: 5px solid var(--primary);">
+            <div style="font-size: 3rem; margin-bottom: 20px;">🗳️</div>
+            <h2 data-t="login_t">Identificazione</h2>
+            <input type="text" id="usernameInput" placeholder="Nome Utente / Username">
+            <button class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 10px;" onclick="App.login()" data-t="login_btn">Accedi</button>
+        </div>
+    </div>
+
+    <div id="qr-modal" class="overlay">
+        <div class="modal-content">
+            <h2 data-t="qr_t">📲 Mobile Link</h2>
+            <p style="font-size: 0.9rem; opacity: 0.8; margin-bottom: 15px;" data-t="qr_desc">Inserisci un link valido per generare il QR (es. sito scuola o Google per demo).</p>
+            
+            <input type="text" id="qr-input" value="https://www.google.com" oninput="App.updateQR()">
+            
+            <div style="background: white; padding: 20px; border-radius: 10px; display: inline-block; margin: 20px 0;">
+                <img id="qr-image" src="" style="width: 180px; display: block;">
+            </div>
+            <br>
+            <button class="btn btn-primary" onclick="document.getElementById('qr-modal').style.display='none'" data-t="close">Chiudi</button>
+        </div>
+    </div>
+
+    <div id="sec-modal" class="overlay">
+        <div class="modal-content" style="max-width: 600px; text-align: left;">
+            <h2 style="color: var(--secondary); text-align: center;" data-t="sec_t">System Diagnostics</h2>
+            <div id="console-log" style="background: #000; color: #0f0; font-family: monospace; padding: 15px; height: 200px; overflow-y: auto; border-radius: 8px; font-size: 0.85rem;"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn btn-primary" onclick="document.getElementById('sec-modal').style.display='none'" data-t="close">Termina</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-container">
+        <nav id="sidebar">
+            <div class="brand"><i class="fas fa-layer-group"></i> VoxPopuli <span style="font-size:0.7rem; background:var(--primary); color:white; padding:2px 5px; border-radius:4px; margin-left:auto;">V10</span></div>
+            
+            <div class="nav-header" data-t="nav_main">Principale</div>
+            <div class="nav-item active" onclick="App.nav('dashboard')"><i class="fas fa-chart-pie"></i> <span data-t="m_dash">Dashboard</span></div>
+            <div class="nav-item" onclick="App.nav('vote')"><i class="fas fa-vote-yea"></i> <span data-t="m_vote">Vota</span></div>
+            <div class="nav-item" onclick="App.nav('create')"><i class="fas fa-sliders-h"></i> <span data-t="m_admin">Gestione</span></div>
+
+            <div class="nav-header" data-t="nav_wow">Strumenti Demo</div>
+            <div class="nav-item" onclick="App.openQR()"><i class="fas fa-qrcode"></i> <span data-t="m_qr">QR Link</span></div>
+            <div class="nav-item" onclick="App.scan()"><i class="fas fa-shield-alt"></i> <span data-t="m_sec">Security</span></div>
+            <div class="nav-item" onclick="App.zen()"><i class="fas fa-expand"></i> <span data-t="m_zen">Zen Mode</span></div>
+
+            <div class="nav-header" data-t="nav_sys">Sistema</div>
+            <div class="nav-item" onclick="App.theme()"><i class="fas fa-moon"></i> Theme</div>
+            <div class="nav-item" onclick="App.logout()" style="color: var(--accent);"><i class="fas fa-power-off"></i> Logout</div>
+            
+            <div style="margin-top: 20px;">
+                <small>Lingua / Lang</small>
+                <div class="lang-switch">
+                    <div class="lang-opt" id="l-it" onclick="App.lang('it')">IT</div>
+                    <div class="lang-opt" id="l-en" onclick="App.lang('en')">EN</div>
+                </div>
+            </div>
+        </nav>
+
+        <main id="main-content">
+            <div id="view-dashboard" class="view active">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                    <div>
+                        <h1 style="margin:0;" data-t="dash_h">Live Dashboard</h1>
+                        <p style="margin:5px 0 0 0; opacity: 0.7;" data-t="dash_sub">Panoramica voti in tempo reale</p>
+                    </div>
+                    <div style="background: #d1fae5; color: #065f46; padding: 8px 15px; border-radius: 20px; font-weight: bold; font-size: 0.8rem;">● ONLINE</div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
+                    <div class="glass-card" style="min-height: 400px; display: flex; align-items: center; justify-content: center;">
+                        <canvas id="chartCtx"></canvas>
+                        <div id="no-data" style="text-align: center; display: none;">
+                            <i class="fas fa-chart-simple" style="font-size: 4rem; opacity: 0.3;"></i>
+                            <p>In attesa di dati...</p>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        <div class="glass-card">
+                            <h3 data-t="act_h">Azioni Demo</h3>
+                            <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="App.simulate()"><i class="fas fa-magic"></i> <span data-t="btn_sim">Simula Voti</span></button>
+                        </div>
+                        <div class="glass-card" style="flex-grow: 1;">
+                            <h3>Leader</h3>
+                            <h1 id="leader-txt" style="color: var(--primary); font-size: 2.5rem;">--</h1>
+                            <p data-t="lead_sub">In vantaggio</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-vote" class="view">
+                <h1 data-t="m_vote">Cabina Elettorale</h1>
+                <div class="glass-card">
+                    <h2 id="vote-q">Caricamento...</h2>
+                    <div id="vote-opts" style="display: grid; gap: 15px; margin-top: 30px;"></div>
+                </div>
+            </div>
+
+            <div id="view-create" class="view">
+                <h1 data-t="m_admin">Amministrazione</h1>
+                <div class="glass-card">
+                    <h3 data-t="new_poll">Nuovo Sondaggio</h3>
+                    <input type="text" id="in-q" placeholder="Domanda Principale...">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <input type="text" id="in-o1" placeholder="Opzione A">
+                        <input type="text" id="in-o2" placeholder="Opzione B">
+                        <input type="text" id="in-o3" placeholder="Opzione C">
+                        <input type="text" id="in-o4" placeholder="Opzione D">
+                    </div>
+                    <div style="margin-top: 20px; display: flex; gap: 10px;">
+                        <button class="btn btn-primary" onclick="App.create()"><i class="fas fa-save"></i> <span data-t="btn_pub">Pubblica</span></button>
+                        <button class="btn" style="background: var(--accent); color: white;" onclick="App.reset()"><i class="fas fa-trash"></i> Reset</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- TRANSLATIONS ---
+        const T = {
+            it: {
+                login_t: "Identificazione", login_btn: "Accedi Dashboard",
+                nav_main: "Principale", nav_wow: "Strumenti Demo", nav_sys: "Sistema",
+                m_dash: "Dashboard", m_vote: "Vota", m_admin: "Gestione", m_qr: "QR Link", m_sec: "Sicurezza", m_zen: "Zen Mode",
+                dash_h: "Live Dashboard", dash_sub: "Analisi flussi in tempo reale", act_h: "Azioni Rapide",
+                btn_sim: "Simula Folla", lead_sub: "Attualmente in testa",
+                new_poll: "Crea Sondaggio", btn_pub: "Pubblica",
+                qr_t: "Mobile Link", qr_desc: "Inserisci un link (es. Google) per testare il QR.", close: "Chiudi",
+                sec_t: "Diagnostica Nodi"
+            },
+            en: {
+                login_t: "Authentication", login_btn: "Enter Dashboard",
+                nav_main: "Main", nav_wow: "Demo Tools", nav_sys: "System",
+                m_dash: "Dashboard", m_vote: "Vote", m_admin: "Admin", m_qr: "QR Link", m_sec: "Security", m_zen: "Zen Mode",
+                dash_h: "Live Dashboard", dash_sub: "Real-time voting analytics", act_h: "Quick Actions",
+                btn_sim: "Simulate Crowd", lead_sub: "Currently Leading",
+                new_poll: "Create Poll", btn_pub: "Publish",
+                qr_t: "Mobile Link", qr_desc: "Enter a link (e.g. Google) to test the QR.", close: "Close",
+                sec_t: "Node Diagnostics"
+            }
+        };
+
+        const App = {
+            d: { user: null, lang: 'it', poll: { q:'', opts:[], votes:[], active:false }, chart: null },
+
+            init: function() {
+                const ls = localStorage;
+                if(ls.getItem('vp10_user')) { this.d.user = ls.getItem('vp10_user'); document.getElementById('login-overlay').style.display = 'none'; }
+                if(ls.getItem('vp10_poll')) this.d.poll = JSON.parse(ls.getItem('vp10_poll'));
+                if(ls.getItem('vp10_lang')) this.d.lang = ls.getItem('vp10_lang');
+                if(ls.getItem('vp10_theme') === 'dark') document.body.classList.add('dark-mode');
+                
+                this.applyLang();
+                this.renderChart();
+            },
+
+            // --- QR CODE LOGIC (FIXED) ---
+            openQR: function() {
+                document.getElementById('qr-modal').style.display = 'flex';
+                this.updateQR(); // Genera subito
+            },
+            
+            updateQR: function() {
+                // Prende il valore dall'input utente. Se vuoto, usa un fallback.
+                let val = document.getElementById('qr-input').value;
+                if(!val) val = "https://www.google.com";
+                
+                // API per generare QR
+                const url = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(val)}`;
+                document.getElementById('qr-image').src = url;
+            },
+
+            // --- SECURITY ANIMATION ---
+            scan: function() {
+                document.getElementById('sec-modal').style.display = 'flex';
+                const c = document.getElementById('console-log'); c.innerHTML = '';
+                const lines = ["Initializing kernel...", "Checking node integrity...", "Verifying blockchain hash...", "Ping 192.168.0.1: OK", "Traffic encryption: AES-256", "System Status: SECURE"];
+                let i=0; 
+                const t = setInterval(()=>{ 
+                    if(i>=lines.length) clearInterval(t); 
+                    else { c.innerHTML += `> ${lines[i]}<br>`; c.scrollTop=c.scrollHeight; i++; }
+                }, 600);
+            },
+
+            // --- CORE ---
+            login: function() {
+                const u = document.getElementById('usernameInput').value;
+                if(u) { this.d.user=u; localStorage.setItem('vp10_user',u); document.getElementById('login-overlay').style.display='none'; this.renderChart(); }
+            },
+            logout: function() { localStorage.clear(); location.reload(); },
+            
+            nav: function(v) {
+                document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+                document.getElementById('view-'+v).classList.add('active');
+                if(v==='vote') this.renderVote();
+            },
+
+            create: function() {
+                const q = document.getElementById('in-q').value;
+                const o = [document.getElementById('in-o1').value, document.getElementById('in-o2').value, document.getElementById('in-o3').value, document.getElementById('in-o4').value].filter(x=>x);
+                if(o.length<2) return alert("Inserisci almeno 2 opzioni");
+                this.d.poll = { q:q, opts:o, votes:new Array(o.length).fill(0), active:true };
+                this.save(); this.nav('dashboard'); this.renderChart();
+            },
+
+            vote: function(i) {
+                if(!this.d.poll.active) return;
+                this.d.poll.votes[i]++; this.save();
+                confetti({origin:{y:0.7}});
+                this.nav('dashboard'); this.renderChart();
+            },
+
+            simulate: function() {
+                if(!this.d.poll.active) return alert("Crea prima un sondaggio!");
+                let c=0; const t=setInterval(()=>{
+                    if(c++>10) clearInterval(t);
+                    this.d.poll.votes[Math.floor(Math.random()*this.d.poll.opts.length)]++;
+                    this.renderChart();
+                }, 300);
+            },
+
+            renderChart: function() {
+                const ctx = document.getElementById('chartCtx').getContext('2d');
+                const p = this.d.poll;
+                const tot = p.votes.reduce((a,b)=>a+b,0);
+                
+                document.getElementById('no-data').style.display = tot>0?'none':'block';
+                if(tot>0) document.getElementById('leader-txt').innerText = p.opts[p.votes.indexOf(Math.max(...p.votes))];
+
+                if(this.d.chart) {
+                    this.d.chart.data.labels = p.opts;
+                    this.d.chart.data.datasets[0].data = p.votes;
+                    this.d.chart.update();
+                } else {
+                    this.d.chart = new Chart(ctx, {
+                        type: 'doughnut',
+                        data: { labels: p.opts, datasets: [{ data: p.votes, backgroundColor:['#4f46e5','#10b981','#f59e0b','#f43f5e'], borderWidth:0 }] },
+                        options: { responsive:true, plugins:{legend:{position:'bottom'}} }
+                    });
+                }
+            },
+
+            renderVote: function() {
+                const c = document.getElementById('vote-opts'); c.innerHTML='';
+                document.getElementById('vote-q').innerText = this.d.poll.q || "Nessun sondaggio attivo";
+                if(this.d.poll.active) {
+                    this.d.poll.opts.forEach((o,i)=>{
+                        const b=document.createElement('div'); b.className='glass-card'; b.style.padding='15px'; b.style.cursor='pointer'; b.innerHTML=`<strong>${o}</strong>`;
+                        b.onclick=()=>this.vote(i); c.appendChild(b);
+                    });
+                }
+            },
+
+            // --- UTILS ---
+            lang: function(l) { this.d.lang=l; localStorage.setItem('vp10_lang',l); this.applyLang(); },
+            applyLang: function() {
+                const l = this.d.lang;
+                document.querySelectorAll('[data-t]').forEach(e => { if(T[l][e.dataset.t]) e.innerText=T[l][e.dataset.t]; });
+                document.querySelectorAll('.lang-opt').forEach(e=>e.classList.remove('active'));
+                document.getElementById('l-'+l).classList.add('active');
+            },
+            theme: function() { document.body.classList.toggle('dark-mode'); localStorage.setItem('vp10_theme', document.body.classList.contains('dark-mode')?'dark':'light'); },
+            zen: function() { 
+                const s = document.getElementById('sidebar'); 
+                s.style.display = s.style.display==='none'?'flex':'none'; 
+                setTimeout(()=>this.d.chart.resize(),200);
+            },
+            save: function() { localStorage.setItem('vp10_poll', JSON.stringify(this.d.poll)); },
+            reset: function() { localStorage.clear(); location.reload(); }
+        };
+    </script>
+</body>
+</html>
